@@ -1,30 +1,40 @@
 #import <Foundation/Foundation.h>
-#import <dlfcn.h>
-#import <stdio.h>
+#import <objc/runtime.h>
 
-static void nishan(NSString *bat) {
-    FILE *f = fopen("/var/mobile/Documents/loudagc.txt", "a");
-    if (f) { fprintf(f, "%s\n", [bat UTF8String]); fclose(f); }
-    NSString *rasta = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/loudagc.txt"];
-    f = fopen([rasta UTF8String], "a");
-    if (f) { fprintf(f, "%s\n", [bat UTF8String]); fclose(f); }
+static void likho(NSString *s) {
+    NSString *path = @"/var/mobile/Documents/loudagc.txt";
+    NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
+    if (!h) {
+        [[NSFileManager defaultManager] createFileAtPath:path contents:nil attributes:nil];
+        h = [NSFileHandle fileHandleForWritingAtPath:path];
+    }
+    [h seekToEndOfFile];
+    [h writeData:[[s stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding]];
+    [h closeFile];
 }
-
-%hook YFAudioEngine
-- (void)setEnableAGC:(BOOL)on {
-    nishan(@"AGC band kiya");
-    %orig(NO);
-}
-%end
 
 %ctor {
-    nishan([NSString stringWithFormat:@"tweak ghus gaya: %@", [[NSBundle mainBundle] bundleIdentifier]]);
     if (![[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"imoimiphone"]) return;
-    void *h = dlopen("@executable_path/Frameworks/MediaSDK.framework/MediaSDK", RTLD_NOW);
-    if (h) {
-        nishan(@"MediaSDK mil gaya");
-        %init;
-    } else {
-        nishan(@"MediaSDK nahi mila");
+    likho(@"--- imo khula ---");
+    unsigned int count = 0;
+    Class *classes = objc_copyClassList(&count);
+    for (unsigned int i = 0; i < count; i++) {
+        NSString *name = NSStringFromClass(classes[i]);
+        NSString *low = name.lowercaseString;
+        if ([low containsString:@"media"] || [low containsString:@"audio"] || [low containsString:@"agc"] || [low containsString:@"voice"]) {
+            likho([NSString stringWithFormat:@"CLASS: %@", name]);
+            unsigned int mcount = 0;
+            Method *methods = class_copyMethodList(classes[i], &mcount);
+            for (unsigned int j = 0; j < mcount; j++) {
+                NSString *sel = NSStringFromSelector(method_getName(methods[j]));
+                NSString *slow = sel.lowercaseString;
+                if ([slow containsString:@"gain"] || [slow containsString:@"agc"] || [slow containsString:@"volume"] || [slow containsString:@"loud"] || [slow containsString:@"mic"] || [slow containsString:@"level"]) {
+                    likho([NSString stringWithFormat:@"  - %@", sel]);
+                }
+            }
+            free(methods);
+        }
     }
+    free(classes);
+    likho(@"--- khatam ---");
 }

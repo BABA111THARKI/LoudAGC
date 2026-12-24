@@ -9,6 +9,7 @@
             if([p hasPrefix:@"/System"]||[p hasPrefix:@"/usr"]) continue;
             [out appendFormat:@"%@\n", p];
         }
-        [out writeToFile:@"/var/mobile/loudagc.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        NSString *doc = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+        [out writeToFile:[doc stringByAppendingPathComponent:@"loudagc.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
     });
 }

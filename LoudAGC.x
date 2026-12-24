@@ -29,11 +29,35 @@ static long hook_mic(void *a, long b) {
     return orig_mic(a, 255);
 }
 
-%hookf(OSStatus, AudioUnitSetProperty, AudioUnit inUnit, AudioUnitPropertyID inID, AudioUnitScope inScope, AudioUnitElement inElement, const void *inData, UInt32 inDataSize) {
-    if (inID == 2100) {
+static OSStatus (*orig_prop)(AudioUnit, AudioUnitPropertyID, AudioUnitScope, AudioUnitElement, const void *, UInt32);
+static OSStatus hook_prop(AudioUnit unit, AudioUnitPropertyID pid, AudioUnitScope scope, AudioUnitElement elem, const void *data, UInt32 size) {
+    if (pid == 2100) {
         UInt32 on = 1;
-        return %orig(inUnit, inID, inScope, inElement, &on, sizeof(on));
+        return orig_prop(unit, pid, scope, elem, &on, sizeof(on));
     }
-    if (inID == 2101) {
+    if (pid == 2101) {
         UInt32 band = 0;
-        return %orig(inUnit, inID, inScope, inElement, &band, sizeof(band));
+        return orig_prop(unit, pid, scope, elem, &band, sizeof(band));
+    }
+    return orig_prop(unit, pid, scope, elem, data, size);
+}
+
+%hook AVAudioSession
+- (BOOL)setMode:(AVAudioSessionMode)mode error:(NSError **)outError {
+    return %orig(AVAudioSessionModeMeasurement, outError);
+}
+%end
+
+%ctor {
+    MSHookFunction((void *)AudioUnitSetProperty, (void *)hook_prop, (void **)&orig_prop);
+    void *h = dlopen("@executable_path/Frameworks/MediaSDK.framework/MediaSDK", RTLD_NOW);
+    if (h) {
+        void *f1 = dlsym(h, "yymedia_enable_agc");
+        if (f1) MSHookFunction(f1, (void *)hook_agc1, (void **)&orig_agc1);
+        void *f2 = dlsym(h, "yymediasdk_enable_agc");
+        if (f2) MSHookFunction(f2, (void *)hook_agc2, (void **)&orig_agc2);
+        void *f3 = dlsym(h, "yymedia_set_mic_volume");
+        if (f3) MSHookFunction(f3, (void *)hook_mic, (void **)&orig_mic);
+        nishan("imo MediaSDK mil gaya");
+    }
+}

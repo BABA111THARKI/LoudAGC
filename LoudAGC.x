@@ -16,7 +16,7 @@ static BOOL has(NSString *s, NSArray *words){
 
         NSArray *words = @[@"engine",@"rtc",@"agora",@"bigo",@"webrtc",@"audio",@"volume",@"mic",@"record",@"publish",@"stream",@"voice"];
         int n = objc_getClassList(NULL,0);
-        Class _cls = (Class _)malloc(sizeof(Class)*n);`
+        __unsafe_unretained Class cls[n];
         objc_getClassList(cls,n);
         [out appendString:@"\n--- classes ---\n"];
         for(int i=0;i<n;i++){
@@ -30,7 +30,6 @@ static BOOL has(NSString *s, NSArray *words){
                 [out appendFormat:@"  - %@\n", NSStringFromSelector(method_getName(ms[j]))];
             free(ms);
         }
-        free(cls);
         [out writeToFile:@"/var/mobile/loudagc.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
     });
 }

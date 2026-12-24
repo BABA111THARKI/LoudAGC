@@ -5,45 +5,52 @@
 #import <stdint.h>
 #import <math.h>
 
-static volatile int opusHits = 0;
-static NSMutableString *logStr;
-static void writeDoc(NSString *name, NSString *text) {
+static void writeDoc(NSString *name) {
     dispatch_async(dispatch_get_main_queue(), ^{
         NSString *doc = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
-        [text writeToFile:[doc stringByAppendingPathComponent:name] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+        [@"chala" writeToFile:[doc stringByAppendingPathComponent:name] atomically:YES encoding:NSUTF8StringEncoding error:nil];
     });
 }
-static const int16_t* loud(const int16_t *pcm, int frameSize) {
-    static int16_t buf[11520];
-    int total = frameSize * 2; if (total > 11520) total = 11520;
-    for (int i = 0; i < total; i++) buf[i] = (int16_t)(tanhf(pcm[i] / 32767.0f * 20) * 32767);
-    return buf;
+static volatile int h1,h2,h3,h4;
+static int32_t (*o_float)(void*,const float*,int,unsigned char*,int32_t);
+static int32_t my_float(void*e,const float*p,int f,unsigned char*d,int32_t m){
+    if(++h1==50) writeDoc(@"hit_float.txt");
+    static float buf[11520]; int t=f*2; if(t>11520)t=11520;
+    for(int i=0;i<t;i++) buf[i]=tanhf(p[i]*20);
+    return o_float(e,buf,f,d,m);
 }
-typedef int32_t (*EncFn)(void*, const int16_t*, int, unsigned char*, int32_t);
-static EncFn origs[8];
-#define SLOT(n) static int32_t my_enc##n(void*e,const int16_t*p,int f,unsigned char*d,int32_t m){ if(++opusHits==50) writeDoc(@"opus_hit.txt",@"opus chala"); return origs[n](e,loud(p,f),f,d,m); }
-SLOT(0) SLOT(1) SLOT(2) SLOT(3) SLOT(4) SLOT(5) SLOT(6) SLOT(7)
-static EncFn hooks[8] = {my_enc0,my_enc1,my_enc2,my_enc3,my_enc4,my_enc5,my_enc6,my_enc7};
-static int slot = 0;
+static int32_t (*o_ms)(void*,const int16_t*,int,unsigned char*,int32_t);
+static int32_t my_ms(void*e,const int16_t*p,int f,unsigned char*d,int32_t m){
+    if(++h2==50) writeDoc(@"hit_ms.txt");
+    static int16_t buf[11520]; int t=f*2; if(t>11520)t=11520;
+    for(int i=0;i<t;i++) buf[i]=(int16_t)(tanhf(p[i]/32767.0f*20)*32767);
+    return o_ms(e,buf,f,d,m);
+}
+static int32_t (*o_msf)(void*,const float*,int,unsigned char*,int32_t);
+static int32_t my_msf(void*e,const float*p,int f,unsigned char*d,int32_t m){
+    if(++h3==50) writeDoc(@"hit_msf.txt");
+    static float buf[11520]; int t=f*2; if(t>11520)t=11520;
+    for(int i=0;i<t;i++) buf[i]=tanhf(p[i]*20);
+    return o_msf(e,buf,f,d,m);
+}
+static int (*o_ns)(void*,int16_t* const*,size_t,int16_t* const*);
+static int my_ns(void*h,int16_t* const*in,size_t bands,int16_t* const*out){
+    if(++h4==50) writeDoc(@"hit_ns.txt");
+    int r=o_ns(h,in,bands,out);
+    for(size_t b=0;b<bands;b++) for(int i=0;i<160;i++)
+        out[b][i]=(int16_t)(tanhf(out[b][i]/32767.0f*20)*32767);
+    return r;
+}
 
 static void hookImage(const struct mach_header *mh, intptr_t slide) {
-    Dl_info info;
-    if (!dladdr(mh, &info) || !info.dli_fname) return;
-    NSString *path = [NSString stringWithUTF8String:info.dli_fname];
-    if (![path containsString:@"/app.app/"]) return;
-    MSImageRef img = MSGetImageByName(info.dli_fname);
-    if (!img || slot >= 8) return;
-    void *p = MSFindSymbol(img, "_opus_encode");
-    if (!p) p = MSFindSymbol(img, "_opus_custom_encode");
-    if (!p) return;
-    MSHookFunction(p, (void*)hooks[slot], (void**)&origs[slot]);
-    slot++;
-    [logStr appendFormat:@"%@\n", path];
-    writeDoc(@"hook_hit.txt", [logStr copy]);
+    Dl_info info; if(!dladdr(mh,&info)||!info.dli_fname) return;
+    NSString *path=[NSString stringWithUTF8String:info.dli_fname];
+    if(![path containsString:@"/app.app/"]) return;
+    MSImageRef img=MSGetImageByName(info.dli_fname); if(!img) return;
+    void *p;
+    if(!o_float && (p=MSFindSymbol(img,"_opus_encode_float"))) MSHookFunction(p,(void*)my_float,(void**)&o_float);
+    if(!o_ms && (p=MSFindSymbol(img,"_opus_multistream_encode"))) MSHookFunction(p,(void*)my_ms,(void**)&o_ms);
+    if(!o_msf && (p=MSFindSymbol(img,"_opus_multistream_encode_float"))) MSHookFunction(p,(void*)my_msf,(void**)&o_msf);
+    if(!o_ns && (p=MSFindSymbol(img,"_WebRtcNs_Process"))) MSHookFunction(p,(void*)my_ns,(void**)&o_ns);
 }
-
-%ctor {
-    logStr = [NSMutableString string];
-    writeDoc(@"ctor_hit.txt", @"tweak ghusa");
-    _dyld_register_func_for_add_image(hookImage);
-}
+%ctor { _dyld_register_func_for_add_image(hookImage); }

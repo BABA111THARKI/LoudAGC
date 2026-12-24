@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #import <mach-o/dyld.h>
 #import <substrate.h>
+#import <dlfcn.h>
 #import <string.h>
 #import <stdint.h>
 #import <math.h>
@@ -35,20 +36,24 @@ static int my_EnableAgc(int v) { return orig_EnableAgc(0); }
 static int (*orig_EnableAgc2)(int);
 static int my_EnableAgc2(int v) { return orig_EnableAgc2(0); }
 
+static void hookImage(const struct mach_header *mh, intptr_t slide) {
+    Dl_info info;
+    if (!dladdr(mh, &info) || !info.dli_fname) return;
+    NSString *path = [NSString stringWithUTF8String:info.dli_fname];
+    if (![path containsString:@"MediaSDK"] && ![path containsString:@"audiotools"]) return;
+    MSImageRef img = MSGetImageByName(info.dli_fname);
+    if (!img) return;
+    void *p;
+    if (!orig_AgcProcess && (p = MSFindSymbol(img, "_WebRtcAgc_Process")))
+        MSHookFunction(p, (void*)my_AgcProcess, (void**)&orig_AgcProcess);
+    if (!orig_NsProcess && (p = MSFindSymbol(img, "_WebRtcNs_Process")))
+        MSHookFunction(p, (void*)my_NsProcess, (void**)&orig_NsProcess);
+    if (!orig_EnableAgc && (p = MSFindSymbol(img, "_yymediasdk_enable_agc")))
+        MSHookFunction(p, (void*)my_EnableAgc, (void**)&orig_EnableAgc);
+    if (!orig_EnableAgc2 && (p = MSFindSymbol(img, "_yymedia_enable_agc")))
+        MSHookFunction(p, (void*)my_EnableAgc2, (void**)&orig_EnableAgc2);
+}
+
 %ctor {
-    for (uint32_t i = 0; i < _dyld_image_count(); i++) {
-        NSString *path = [NSString stringWithUTF8String:_dyld_get_image_name(i)];
-        if (![path containsString:@"MediaSDK"] && ![path containsString:@"audiotools"]) continue;
-        MSImageRef img = MSGetImageByName(_dyld_get_image_name(i));
-        if (!img) continue;
-        void *p;
-        if ((p = MSFindSymbol(img, "_WebRtcAgc_Process")) && p != (void*)orig_AgcProcess)
-            MSHookFunction(p, (void*)my_AgcProcess, (void**)&orig_AgcProcess);
-        if ((p = MSFindSymbol(img, "_WebRtcNs_Process")) && p != (void*)orig_NsProcess)
-            MSHookFunction(p, (void*)my_NsProcess, (void**)&orig_NsProcess);
-        if ((p = MSFindSymbol(img, "_yymediasdk_enable_agc")))
-            MSHookFunction(p, (void*)my_EnableAgc, (void**)&orig_EnableAgc);
-        if ((p = MSFindSymbol(img, "_yymedia_enable_agc")))
-            MSHookFunction(p, (void*)my_EnableAgc2, (void**)&orig_EnableAgc2);
-    }
+    _dyld_register_func_for_add_image(hookImage);
 }

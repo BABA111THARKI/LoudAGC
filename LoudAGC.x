@@ -5,6 +5,9 @@
 static void nishan(NSString *bat) {
     FILE *f = fopen("/var/mobile/Documents/loudagc.txt", "a");
     if (f) { fprintf(f, "%s\n", [bat UTF8String]); fclose(f); }
+    NSString *rasta = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/loudagc.txt"];
+    f = fopen([rasta UTF8String], "a");
+    if (f) { fprintf(f, "%s\n", [bat UTF8String]); fclose(f); }
 }
 
 %hook YFAudioEngine

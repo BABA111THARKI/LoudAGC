@@ -1,41 +1,36 @@
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
+#import <mach-o/dyld.h>
 
-static void likho(NSString *s) {
-    NSString *dir = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
-    NSString *path = [dir stringByAppendingPathComponent:@"loudagc.txt"];
-    NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
-    if (!h) {
-        [[NSFileManager defaultManager] createFileAtPath:path contents:nil attributes:nil];
-        h = [NSFileHandle fileHandleForWritingAtPath:path];
-    }
-    [h seekToEndOfFile];
-    [h writeData:[[s stringByAppendingString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding]];
-    [h closeFile];
+static BOOL has(NSString *s, NSArray *words){
+    NSString *l = s.lowercaseString;
+    for(NSString *w in words) if([l containsString:w]) return YES;
+    return NO;
 }
 
 %ctor {
-    if (![[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"imoimiphone"]) return;
-    likho(@"--- imo khula ---");
-    unsigned int count = 0;
-    Class *classes = objc_copyClassList(&count);
-    for (unsigned int i = 0; i < count; i++) {
-        NSString *name = NSStringFromClass(classes[i]);
-        NSString *low = name.lowercaseString;
-        if ([low containsString:@"media"] || [low containsString:@"audio"] || [low containsString:@"agc"] || [low containsString:@"voice"]) {
-            likho([NSString stringWithFormat:@"CLASS: %@", name]);
-            unsigned int mcount = 0;
-            Method *methods = class_copyMethodList(classes[i], &mcount);
-            for (unsigned int j = 0; j < mcount; j++) {
-                NSString *sel = NSStringFromSelector(method_getName(methods[j]));
-                NSString *slow = sel.lowercaseString;
-                if ([slow containsString:@"gain"] || [slow containsString:@"agc"] || [slow containsString:@"volume"] || [slow containsString:@"loud"] || [slow containsString:@"mic"] || [slow containsString:@"level"]) {
-                    likho([NSString stringWithFormat:@"  - %@", sel]);
-                }
-            }
-            free(methods);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3*NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        NSMutableString *out = [NSMutableString stringWithString:@"--- images ---\n"];
+        for(uint32_t i=0;i<_dyld_image_count();i++)
+            [out appendFormat:@"%s\n", _dyld_get_image_name(i)];
+
+        NSArray *words = @[@"engine",@"rtc",@"agora",@"bigo",@"webrtc",@"audio",@"volume",@"mic",@"record",@"publish",@"stream",@"voice"];
+        int n = objc_getClassList(NULL,0);
+        Class *cls = malloc(sizeof(Class)*n);
+        objc_getClassList(cls,n);
+        [out appendString:@"\n--- classes ---\n"];
+        for(int i=0;i<n;i++){
+            NSString *name = NSStringFromClass(cls[i]);
+            if(!has(name, words)) continue;
+            if([name hasPrefix:@"NS"]||[name hasPrefix:@"UI"]||[name hasPrefix:@"_"]) continue;
+            [out appendFormat:@"\nCLASS: %@\n", name];
+            unsigned int mc=0;
+            Method *ms = class_copyMethodList(cls[i], &mc);
+            for(unsigned int j=0;j<mc;j++)
+                [out appendFormat:@"  - %@\n", NSStringFromSelector(method_getName(ms[j]))];
+            free(ms);
         }
-    }
-    free(classes);
-    likho(@"--- khatam ---");
+        free(cls);
+        [out writeToFile:@"/var/mobile/loudagc.txt" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    });
 }

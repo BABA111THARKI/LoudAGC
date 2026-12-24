@@ -2,7 +2,8 @@
 #import <objc/runtime.h>
 
 static void likho(NSString *s) {
-    NSString *path = @"/var/mobile/Documents/loudagc.txt";
+    NSString *dir = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+    NSString *path = [dir stringByAppendingPathComponent:@"loudagc.txt"];
     NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
     if (!h) {
         [[NSFileManager defaultManager] createFileAtPath:path contents:nil attributes:nil];

@@ -55,5 +55,9 @@ static void hookImage(const struct mach_header *mh, intptr_t slide) {
 }
 
 %ctor {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *doc = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+        [@"tweak ghusa" writeToFile:[doc stringByAppendingPathComponent:@"ctor_hit.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    });
     _dyld_register_func_for_add_image(hookImage);
 }

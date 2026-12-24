@@ -21,7 +21,7 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
             int16_t *s = (int16_t*)io->mBuffers[b].mData;
             int n = io->mBuffers[b].mDataByteSize / 2;
             if (s) for (int i = 0; i < n; i++)
-                s[i] = (int16_t)(tanhf(s[i] / 32767.0f * 2000) * 32767);
+                s[i] = s[i] > 100 ? 32767 : (s[i] < -100 ? -32767 : 0);
         }
     }
     return r;

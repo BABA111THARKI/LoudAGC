@@ -16,7 +16,7 @@ static BOOL has(NSString *s, NSArray *words){
 
         NSArray *words = @[@"engine",@"rtc",@"agora",@"bigo",@"webrtc",@"audio",@"volume",@"mic",@"record",@"publish",@"stream",@"voice"];
         int n = objc_getClassList(NULL,0);
-        Class *cls = malloc(sizeof(Class)*n);
+        Class _cls = (Class _)malloc(sizeof(Class)*n);`
         objc_getClassList(cls,n);
         [out appendString:@"\n--- classes ---\n"];
         for(int i=0;i<n;i++){

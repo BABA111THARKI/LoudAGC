@@ -4,7 +4,8 @@
 #import <dlfcn.h>
 
 static void nishan(const char *bat) {
-    FILE *f = fopen("/var/mobile/Library/Caches/loudagc.txt", "a");
+    NSString *rasta = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/loudagc.txt"];
+    FILE *f = fopen([rasta UTF8String], "a");
     if (f) { fprintf(f, "%s\n", bat); fclose(f); }
 }
 

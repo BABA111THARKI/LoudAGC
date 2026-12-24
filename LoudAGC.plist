@@ -1,1 +1,1 @@
-{ Filter = { Bundles = ( "imoimiphone" ); }; }
+{ Filter = { Bundles = ( "com.apple.UIKit" ); }; }

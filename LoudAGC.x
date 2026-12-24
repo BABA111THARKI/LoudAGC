@@ -16,6 +16,7 @@ static void nishan(const char *bat) {
 %end
 
 %ctor {
+    if (![[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"imoimiphone"]) return;
     nishan("tweak ghus gaya");
     void *h = dlopen("@executable_path/Frameworks/MediaSDK.framework/MediaSDK", RTLD_NOW);
     if (h) {

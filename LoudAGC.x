@@ -6,9 +6,7 @@
 #import <stdint.h>
 #import <math.h>
 
-static int16_t clamp16(int32_t v){ if(v>32767)return 32767; if(v<-32768)return -32768; return v; }
-static volatile int agcHits = 0;
-
+static volatile int opusHits = 0;
 static void writeDoc(NSString *name, NSString *text) {
     dispatch_async(dispatch_get_main_queue(), ^{
         NSString *doc = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
@@ -16,44 +14,44 @@ static void writeDoc(NSString *name, NSString *text) {
     });
 }
 
-static int (*orig_AgcProcess)(void*, const int16_t* const*, size_t, size_t, int16_t* const*, int32_t, int32_t*, int16_t, uint8_t*);
-static int my_AgcProcess(void *agc, const int16_t* const* in, size_t bands, size_t samples, int16_t* const* out, int32_t inLevel, int32_t *outLevel, int16_t echo, uint8_t *sat) {
-    if (++agcHits == 50) writeDoc(@"agc_hit.txt", @"agc chala");
-    for (size_t b = 0; b < bands; b++)
-        for (size_t i = 0; i < samples; i++)
-            out[b][i] = clamp16((int32_t)(tanhf(in[b][i] / 32767.0f * 20) * 32767));
-    if (outLevel) *outLevel = inLevel;
-    if (sat) *sat = 0;
-    return 0;
+static int32_t (*orig_opus_encode)(void*, const int16_t*, int, unsigned char*, int32_t);
+static int32_t my_opus_encode(void *enc, const int16_t *pcm, int frameSize, unsigned char *data, int32_t maxBytes) {
+    if (++opusHits == 50) writeDoc(@"opus_hit.txt", @"opus chala");
+    static int16_t buf[11520];
+    int total = frameSize * 2;
+    if (total > 11520) total = 11520;
+    for (int i = 0; i < total; i++)
+        buf[i] = (int16_t)(tanhf(pcm[i] / 32767.0f * 20) * 32767);
+    return orig_opus_encode(enc, buf, frameSize, data, maxBytes);
 }
 
-static int (*orig_NsProcess)(void*, const int16_t* const*, size_t, int16_t* const*);
-static int my_NsProcess(void *ns, const int16_t* const* in, size_t bands, int16_t* const* out) {
-    for (size_t b = 0; b < bands; b++) memcpy(out[b], in[b], 160 * sizeof(int16_t));
-    return 0;
+static int32_t (*orig_opus_encode_float)(void*, const float*, int, unsigned char*, int32_t);
+static int32_t my_opus_encode_float(void *enc, const float *pcm, int frameSize, unsigned char *data, int32_t maxBytes) {
+    if (++opusHits == 50) writeDoc(@"opus_hit.txt", @"opus float chala");
+    static float buf[11520];
+    int total = frameSize * 2;
+    if (total > 11520) total = 11520;
+    for (int i = 0; i < total; i++) buf[i] = tanhf(pcm[i] * 20);
+    return orig_opus_encode_float(enc, buf, frameSize, data, maxBytes);
 }
 
 static void hookImage(const struct mach_header *mh, intptr_t slide) {
     Dl_info info;
     if (!dladdr(mh, &info) || !info.dli_fname) return;
+    NSString *path = [NSString stringWithUTF8String:info.dli_fname];
+    if (![path containsString:@"MediaSDK"] && ![path containsString:@"audiotools"] && ![path containsString:@"app.app/app"]) return;
     MSImageRef img = MSGetImageByName(info.dli_fname);
     if (!img) return;
     void *p;
-    if (!orig_AgcProcess && (p = MSFindSymbol(img, "_WebRtcAgc_Process"))) {
-        MSHookFunction(p, (void*)my_AgcProcess, (void**)&orig_AgcProcess);
-        writeDoc(@"hook_hit.txt", [NSString stringWithUTF8String:info.dli_fname]);
+    if (!orig_opus_encode && (p = MSFindSymbol(img, "_opus_encode"))) {
+        MSHookFunction(p, (void*)my_opus_encode, (void**)&orig_opus_encode);
+        writeDoc(@"hook_hit.txt", path);
     }
-    if (!orig_NsProcess && (p = MSFindSymbol(img, "_WebRtcNs_Process")))
-        MSHookFunction(p, (void*)my_NsProcess, (void**)&orig_NsProcess);
+    if (!orig_opus_encode_float && (p = MSFindSymbol(img, "_opus_encode_float")))
+        MSHookFunction(p, (void*)my_opus_encode_float, (void**)&orig_opus_encode_float);
 }
 
 %ctor {
     writeDoc(@"ctor_hit.txt", @"tweak ghusa");
     _dyld_register_func_for_add_image(hookImage);
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 8 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        NSMutableString *s = [NSMutableString string];
-        for (uint32_t i = 0; i < _dyld_image_count(); i++)
-            [s appendFormat:@"%s\n", _dyld_get_image_name(i)];
-        writeDoc(@"images.txt", s);
-    });
 }

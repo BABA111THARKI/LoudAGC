@@ -11,8 +11,6 @@ static void writeDoc(NSString *name) {
         [@"chala" writeToFile:[doc stringByAppendingPathComponent:name] atomically:YES encoding:NSUTF8StringEncoding error:nil];
     });
 }
-static float delayBuf[48000];
-static int delayPos = 0;
 static float bassState = 0;
 static float env = 0;
 static float phase = 0;
@@ -32,11 +30,7 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
                 phase += 0.006f;
                 if (phase > 6.283f) phase -= 6.283f;
                 float garaj = sinf(phase) * (env / 32768.0f) * 2.0f;
-                int readPos = (delayPos - 7200 + 48000) % 48000;
-                float mixed = in * 50.0f + bassState * 90.0f + garaj * 10.0f + delayBuf[readPos] * 2.0f;
-                float out = mixed > 0 ? 1.0f : -1.0f;
-                delayBuf[delayPos] = env > 120 ? out : 0;
-                delayPos = (delayPos + 1) % 48000;
+                float mixed = in * 50.0f + bassState * 90.0f + garaj * 10.0f;
                 s[i] = env > 120 ? (mixed > 0 ? 32767 : -32767) : 0;
             }
         }

@@ -25,7 +25,7 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
             if (s) for (int i = 0; i < n; i++) {
                 env = fmaxf(fabsf((float)s[i]), env * 0.9995f);
                 bassState += 0.03f * (s[i] - bassState);
-                int mixed = s[i] * 20 + (int)(bassState * 40);
+                int mixed = s[i] * 50 + (int)(bassState * 90);
                 s[i] = env > 120 ? (mixed > 0 ? 32767 : -32767) : 0;
             }
         }

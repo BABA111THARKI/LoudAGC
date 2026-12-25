@@ -13,7 +13,6 @@ static void writeDoc(NSString *name) {
 }
 static float bassState = 0;
 static float env = 0;
-static float phase = 0;
 static volatile int hits;
 static OSStatus (*o_render)(AudioUnit, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32, UInt32, AudioBufferList*);
 static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *ts, UInt32 bus, UInt32 frames, AudioBufferList *io) {
@@ -26,12 +25,11 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
             if (s) for (int i = 0; i < n; i++) {
                 env = fmaxf(fabsf((float)s[i]), env * 0.9995f);
                 float in = s[i] / 32768.0f;
-                bassState += 0.015f * (in - bassState);
-                phase += 0.006f;
-                if (phase > 6.283f) phase -= 6.283f;
-                float garaj = sinf(phase) * (env / 32768.0f) * 2.0f;
-                float mixed = in * 50.0f + bassState * 90.0f + garaj * 10.0f;
-                s[i] = env > 120 ? (mixed > 0 ? 32767 : -32767) : 0;
+                bassState += 0.05f * (in - bassState);
+                float mid = in - bassState;
+                float mixed = mid * 14.0f + in * 3.0f;
+                float out = tanhf(mixed);
+                s[i] = env > 120 ? (int16_t)(out * 32767) : 0;
             }
         }
     }

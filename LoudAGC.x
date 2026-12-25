@@ -5,6 +5,10 @@
 #import <stdint.h>
 #import <math.h>
 
+@interface YFAudioEngine : NSObject
+- (void)setEnableAGC:(BOOL)on;
+@end
+
 static float bassState = 0;
 static float env = 0;
 static OSStatus (*o_render)(AudioUnit, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32, UInt32, AudioBufferList*);
@@ -27,10 +31,12 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
     return r;
 }
 
+%group Imo
 %hook YFAudioEngine
 - (void)setEnableAGC:(BOOL)on {
     %orig(NO);
 }
+%end
 %end
 
 %ctor {
@@ -38,11 +44,6 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
     if (p) MSHookFunction(p, (void*)my_render, (void**)&o_render);
     if ([[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"imoimiphone"]) {
         void *h = dlopen("@executable_path/Frameworks/MediaSDK.framework/MediaSDK", RTLD_NOW);
-        if (h) %init;
+        if (h) %init(Imo);
     }
-}
-}
-%ctor {
-    void *p = dlsym(RTLD_DEFAULT, "AudioUnitRender");
-    if (p) MSHookFunction(p, (void*)my_render, (void**)&o_render);
 }

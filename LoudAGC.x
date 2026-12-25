@@ -14,6 +14,7 @@ static void writeDoc(NSString *name) {
 static int delayBuf[48000];
 static int delayPos = 0;
 static float bassState = 0;
+static float env = 0;
 static volatile int hits;
 static OSStatus (*o_render)(AudioUnit, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32, UInt32, AudioBufferList*);
 static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *ts, UInt32 bus, UInt32 frames, AudioBufferList *io) {
@@ -24,12 +25,13 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
             int16_t *s = (int16_t*)io->mBuffers[b].mData;
             int n = io->mBuffers[b].mDataByteSize / 2;
             if (s) for (int i = 0; i < n; i++) {
+                env = fmaxf(fabsf(s[i]), env * 0.9995f);
                 bassState += 0.03f * (s[i] - bassState);
                 int readPos = (delayPos - 5760 + 48000) % 48000;
                 int mixed = s[i] / 3 + (int)(bassState * 10) + delayBuf[readPos] / 2;
-                delayBuf[delayPos] = mixed;
+                delayBuf[delayPos] = env > 250 ? mixed : 0;
                 delayPos = (delayPos + 1) % 48000;
-                s[i] = mixed > 0 ? 32767 : (mixed < 0 ? -32767 : 0);
+                s[i] = env > 250 ? (mixed > 0 ? 32767 : -32767) : 0;
             }
         }
     }

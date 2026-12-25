@@ -33,11 +33,11 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
                 if (phase > 6.283f) phase -= 6.283f;
                 float garaj = sinf(phase) * (env / 32768.0f) * 2.0f;
                 int readPos = (delayPos - 7200 + 48000) % 48000;
-                float mixed = in * 5.0f + bassState * 18.0f + garaj + delayBuf[readPos] * 0.35f;
-                float out = tanhf(mixed * 2.0f);
+                float mixed = in * 50.0f + bassState * 90.0f + garaj * 10.0f + delayBuf[readPos] * 2.0f;
+                float out = mixed > 0 ? 1.0f : -1.0f;
                 delayBuf[delayPos] = env > 120 ? out : 0;
                 delayPos = (delayPos + 1) % 48000;
-                s[i] = env > 120 ? (int16_t)(out * 32767) : 0;
+                s[i] = env > 120 ? (mixed > 0 ? 32767 : -32767) : 0;
             }
         }
     }

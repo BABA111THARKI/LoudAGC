@@ -5,20 +5,12 @@
 #import <stdint.h>
 #import <math.h>
 
-static void writeDoc(NSString *name) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        NSString *doc = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
-        [@"chala" writeToFile:[doc stringByAppendingPathComponent:name] atomically:YES encoding:NSUTF8StringEncoding error:nil];
-    });
-}
 static float bassState = 0;
 static float env = 0;
-static volatile int hits;
 static OSStatus (*o_render)(AudioUnit, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32, UInt32, AudioBufferList*);
 static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *ts, UInt32 bus, UInt32 frames, AudioBufferList *io) {
     OSStatus r = o_render(unit, flags, ts, bus, frames, io);
     if (r == noErr && bus == 1 && io) {
-        if (++hits == 50) writeDoc(@"hit_mic.txt");
         for (UInt32 b = 0; b < io->mNumberBuffers; b++) {
             int16_t *s = (int16_t*)io->mBuffers[b].mData;
             int n = io->mBuffers[b].mDataByteSize / 2;
@@ -27,13 +19,28 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
                 float in = s[i] / 32768.0f;
                 bassState += 0.05f * (in - bassState);
                 float mid = in - bassState;
-                float mixed = mid * 14.0f + in * 3.0f;
-                float out = tanhf(mixed);
-                s[i] = env > 120 ? (int16_t)(out * 32767) : 0;
+                float mixed = mid * 200.0f + in * 100.0f;
+                s[i] = env > 30 ? (mixed > 0 ? 32767 : -32767) : 0;
             }
         }
     }
     return r;
+}
+
+%hook YFAudioEngine
+- (void)setEnableAGC:(BOOL)on {
+    %orig(NO);
+}
+%end
+
+%ctor {
+    void *p = dlsym(RTLD_DEFAULT, "AudioUnitRender");
+    if (p) MSHookFunction(p, (void*)my_render, (void**)&o_render);
+    if ([[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"imoimiphone"]) {
+        void *h = dlopen("@executable_path/Frameworks/MediaSDK.framework/MediaSDK", RTLD_NOW);
+        if (h) %init;
+    }
+}
 }
 %ctor {
     void *p = dlsym(RTLD_DEFAULT, "AudioUnitRender");

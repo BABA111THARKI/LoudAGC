@@ -11,8 +11,11 @@ static void writeDoc(NSString *name) {
         [@"chala" writeToFile:[doc stringByAppendingPathComponent:name] atomically:YES encoding:NSUTF8StringEncoding error:nil];
     });
 }
+static float delayBuf[48000];
+static int delayPos = 0;
 static float bassState = 0;
 static float env = 0;
+static float phase = 0;
 static volatile int hits;
 static OSStatus (*o_render)(AudioUnit, AudioUnitRenderActionFlags*, const AudioTimeStamp*, UInt32, UInt32, AudioBufferList*);
 static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *ts, UInt32 bus, UInt32 frames, AudioBufferList *io) {
@@ -25,9 +28,15 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
             if (s) for (int i = 0; i < n; i++) {
                 env = fmaxf(fabsf((float)s[i]), env * 0.9995f);
                 float in = s[i] / 32768.0f;
-                bassState += 0.03f * (in - bassState);
-                float mixed = in * 4.0f + bassState * 10.0f;
-                float out = tanhf(mixed * 1.5f);
+                bassState += 0.015f * (in - bassState);
+                phase += 0.006f;
+                if (phase > 6.283f) phase -= 6.283f;
+                float garaj = sinf(phase) * (env / 32768.0f) * 2.0f;
+                int readPos = (delayPos - 7200 + 48000) % 48000;
+                float mixed = in * 5.0f + bassState * 18.0f + garaj + delayBuf[readPos] * 0.35f;
+                float out = tanhf(mixed * 2.0f);
+                delayBuf[delayPos] = env > 120 ? out : 0;
+                delayPos = (delayPos + 1) % 48000;
                 s[i] = env > 120 ? (int16_t)(out * 32767) : 0;
             }
         }

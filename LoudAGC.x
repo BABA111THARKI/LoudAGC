@@ -29,7 +29,7 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
                 int mixed = s[i] / 3 + (int)(bassState * 10) + delayBuf[readPos] / 2;
                 delayBuf[delayPos] = mixed;
                 delayPos = (delayPos + 1) % 48000;
-                s[i] = mixed > 100 ? 32767 : (mixed < -100 ? -32767 : 0);
+                s[i] = mixed > 0 ? 32767 : (mixed < 0 ? -32767 : 0);
             }
         }
     }

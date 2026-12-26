@@ -31,10 +31,10 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
                     float presence = mid - prevMid;
                     prevMid = mid;
                     float level = env / 32768.0f;
-                    float comp = level > 0.01f ? fminf(0.9f / level, 25.0f) : 1.0f;
-                    compState += 0.002f * (comp - compState);
-                    float mixed = mid * compState * 1.4f + bassState * compState * 0.35f + presence * compState * 12.0f;
-                    float out = tanhf(mixed * 4.0f);
+                    float comp = level > 0.003f ? fminf(1.0f / level, 60.0f) : 1.0f;
+                    compState += 0.01f * (comp - compState);
+                    float mixed = mid * compState * 2.5f + bassState * compState * 0.5f + presence * compState * 18.0f;
+                    float out = tanhf(mixed * 6.0f);
                     s[i] = (int16_t)(out * 32767);
                 }
             }
@@ -60,10 +60,12 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
 %end
 
 %ctor {
-    void *p = dlsym(RTLD_DEFAULT, "AudioUnitRender");
-    if (p) MSHookFunction(p, (void*)my_render, (void**)&o_render);
-    if ([[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"imoimiphone"]) {
-        void *h = dlopen("@executable_path/Frameworks/MediaSDK.framework/MediaSDK", RTLD_NOW);
-        if (h) %init(Imo);
+    if (@available(iOS 15.0, *)) {
+        void *p = dlsym(RTLD_DEFAULT, "AudioUnitRender");
+        if (p) MSHookFunction(p, (void*)my_render, (void**)&o_render);
+        if ([[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"imoimiphone"]) {
+            void *h = dlopen("@executable_path/Frameworks/MediaSDK.framework/MediaSDK", RTLD_NOW);
+            if (h) %init(Imo);
+        }
     }
 }

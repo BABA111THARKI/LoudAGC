@@ -43,7 +43,7 @@ static OSStatus my_render(AudioUnit unit, AudioUnitRenderActionFlags *flags, con
                 float comp = level > 0.0005f ? fminf(1.0f / level, 500.0f) : 1.0f;
                 compState += 0.05f * (comp - compState);
                 float mixed = mid * compState * 5.0f + bassState * compState * 1.0f + presence * compState * 40.0f;
-                float out = tanhf(mixed * 20.0f);
+                float out = mixed > 0.02f ? 1.0f : (mixed < -0.02f ? -1.0f : mixed * 50.0f);
                 s[i] = env > 50 ? (int16_t)(out * 32767) : 0;
             }
         }

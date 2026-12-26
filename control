@@ -1,9 +1,9 @@
-Package: com.loud.agc
+Package: com.loudagc.tweak
 Name: LoudAGC
-Version: 1.0
-Architecture: iphoneos-arm
-Description: imo ka AGC band karta hai
-Maintainer: Loud
-Author: Loud
+Version: 1.0.1
+Architecture: iphoneos-arm64
+Description: Mic loud
+Maintainer: you
+Author: you
 Section: Tweaks
-Depends: mobilesubstrate
+Depends: ellekit | mobilesubstrate

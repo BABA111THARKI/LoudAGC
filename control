@@ -1,9 +1,9 @@
 Package: com.loudagc.tweak
 Name: LoudAGC
-Version: 1.0.1
+Version: 1.0.2
 Architecture: iphoneos-arm64
 Description: Mic loud
 Maintainer: you
 Author: you
 Section: Tweaks
-Depends: ellekit | mobilesubstrate
+Depends: mobilesubstrate

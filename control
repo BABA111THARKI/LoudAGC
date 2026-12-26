@@ -1,7 +1,7 @@
 Package: com.loudagc.tweak
 Name: LoudAGC
-Version: 1.0.2
-Architecture: iphoneos-arm64
+Version: 1.0.3
+Architecture: iphoneos-arm
 Description: Mic loud
 Maintainer: you
 Author: you
